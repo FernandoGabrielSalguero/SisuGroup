@@ -6,13 +6,10 @@ const revealItems = document.querySelectorAll(".reveal");
 const typewriterItems = document.querySelectorAll("[data-typewriter-text]");
 const trustedOrbitLogos = document.querySelectorAll(".trusted-orbit-logo");
 const modal = document.querySelector("[data-scanner-modal]");
-let forms = [];
 
 const MODAL_STORAGE_KEY = "sisu-scanner-dismissed-at";
 const MODAL_DELAY_MS = 20000;
 const MODAL_HIDE_MS = 1000 * 60 * 60;
-const CONTACT_API_ENDPOINT = "https://impulsagroup.com/api/contact_form_landing_page/index.php";
-const CONTACT_PUBLIC_KEY = "pk_56addd3b121a7c30977555dfb61e9a40";
 const DEMO_CTA_LABEL = "Solicitar Demo Pausa Viva";
 const SCANNER_WHATSAPP_URL = "https://wa.me/5491121753936";
 
@@ -247,33 +244,33 @@ function ensureDemoModal() {
             <h2 id="demo-modal-title">Conversemos sobre tu Demo Pausa Viva</h2>
             <p id="demo-modal-description">Con mucho gusto y sin compromiso, podemos coordinar un encuentro para conocernos mejor y contarles cómo podemos acompañarlos.</p>
             </div>
-            <form class="contact-form demo-form" data-mail-form data-form-context="demo" novalidate>
+            <form class="contact-form demo-form" data-impulsa-contact data-form-context="demo">
             <div class="field-grid">
             <label>
             Nombre y Apellido
-            <input type="text" name="nombre" autocomplete="name" required>
+            <input type="text" name="contact_nombre" autocomplete="name" required>
               </label>
               <label>
                 Correo electronico
-                <input type="email" name="email" autocomplete="email" required>
+                <input type="email" name="contact_email" autocomplete="email" required>
               </label>
               <label>
                 WhatsApp
-                <input type="tel" name="telefono" autocomplete="tel" required>
+                <input type="tel" name="contact_whatsapp" autocomplete="tel" required>
               </label>
               <label>
                 Rubro de la empresa
-                <input type="text" name="empresa" autocomplete="organization" required>
+                <input type="text" name="contact_consultation" autocomplete="organization" required>
               </label>
             </div>
             <label>
               Mensaje
-              <textarea name="mensaje" rows="5" required></textarea>
+              <textarea name="contact_description" rows="5" required></textarea>
             </label>
             <div class="form-actions">
-              <button class="button button-primary" type="submit">Enviar solicitud</button>
+              <button class="button button-primary" type="submit" disabled>Enviar solicitud</button>
             </div>
-            <p class="form-feedback" data-form-feedback role="status" aria-live="polite"></p>
+            <p class="form-feedback" data-impulsa-contact-message role="status" aria-live="polite"></p>
             </form>
             <br>
             <p id="demo-modal-description">La cita tendrá una duración de 15 minutos.</p>
@@ -304,7 +301,10 @@ function ensureDemoModal() {
     });
   }
 
-  forms = document.querySelectorAll("[data-mail-form]");
+  document.dispatchEvent(new CustomEvent("impulsa:bind-contact-forms"));
+  if (window.Impulsa?.contact) {
+    demoModal.querySelector('button[type="submit"]').disabled = false;
+  }
   return demoModal;
 }
 
@@ -673,13 +673,16 @@ function openDemoModal() {
   body.style.overflow = "hidden";
 
   const form = dialog.querySelector('form[data-form-context="demo"]');
-  const feedback = dialog.querySelector("[data-form-feedback]");
+  const feedback = dialog.querySelector("[data-impulsa-contact-message]");
 
   if (form instanceof HTMLFormElement) {
     form.reset();
   }
 
-  setFeedback(feedback, "", "");
+  if (feedback && !form?.querySelector('button[type="submit"]')?.disabled) {
+    feedback.textContent = "";
+    delete feedback.dataset.status;
+  }
   demoModalPanel.focus();
   document.addEventListener("keydown", trapFocus);
 }
@@ -835,164 +838,3 @@ if (scannerApp) {
     renderScannerQuestion();
   });
 }
-
-function setFeedback(feedbackNode, message, type) {
-  if (!(feedbackNode instanceof HTMLElement)) {
-    return;
-  }
-
-  feedbackNode.textContent = message;
-  feedbackNode.classList.remove("is-error", "is-success");
-  if (type) {
-    feedbackNode.classList.add(type);
-  }
-}
-
-function setFormSubmitting(form, isSubmitting) {
-  if (!(form instanceof HTMLFormElement)) {
-    return;
-  }
-
-  const submitButton = form.querySelector('button[type="submit"]');
-  if (!(submitButton instanceof HTMLButtonElement)) {
-    return;
-  }
-
-  if (!submitButton.dataset.defaultLabel) {
-    submitButton.dataset.defaultLabel = submitButton.textContent || "";
-  }
-
-  submitButton.disabled = isSubmitting;
-  submitButton.textContent = isSubmitting ? "Enviando..." : submitButton.dataset.defaultLabel;
-}
-
-function getCurrentPageLabel() {
-  const page = body?.dataset.page?.trim();
-  if (page) {
-    return page;
-  }
-
-  const path = window.location.pathname.split("/").pop() || "index.html";
-  return path;
-}
-
-function buildDescription(lines) {
-  return lines.filter(Boolean).join("\n");
-}
-
-function buildApiPayload(formData) {
-  const formContext = String(formData.get("form_context") || "").trim();
-  const pageLabel = getCurrentPageLabel();
-  const nombre = String(formData.get("nombre") || "").trim();
-  const whatsapp = String(formData.get("telefono") || "").trim();
-  const email = String(formData.get("email") || "").trim();
-  const empresa = String(formData.get("empresa") || "").trim();
-  const zona = String(formData.get("zona") || "").trim();
-  const mensaje = String(formData.get("mensaje") || "").trim();
-
-  if (formContext === "demo") {
-    return {
-      public_key: CONTACT_PUBLIC_KEY,
-      page: pageLabel,
-      contact_nombre: nombre,
-      contact_whatsapp: whatsapp,
-      contact_email: email,
-      contact_description: buildDescription([
-        empresa ? `Empresa: ${empresa}` : "",
-        mensaje ? `Mensaje: ${mensaje}` : "",
-      ]),
-      contact_consultation: "Formulario Solicitar Demo Pausa Viva",
-      state: "recibido",
-    };
-  }
-
-  return {
-    public_key: CONTACT_PUBLIC_KEY,
-    page: pageLabel,
-    contact_nombre: nombre,
-    contact_whatsapp: whatsapp,
-    contact_email: email,
-    contact_description: buildDescription([
-      zona ? `Zona: ${zona}` : "",
-      mensaje ? `Mensaje: ${mensaje}` : "",
-    ]),
-    contact_consultation: "Formulario de contacto sitio web",
-    state: "recibido",
-  };
-}
-
-async function submitApiForm(payload) {
-  const response = await fetch(CONTACT_API_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const responseText = await response.text();
-
-  if (!response.ok) {
-    throw new Error(responseText || `HTTP ${response.status}`);
-  }
-
-  return responseText;
-}
-
-forms.forEach((form) => {
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    const feedbackNode = form.querySelector("[data-form-feedback]");
-    setFeedback(feedbackNode, "", "");
-
-    const formData = new FormData(form);
-    const requiredFields = Array.from(form.querySelectorAll("[name][required]"));
-    const missingField = requiredFields.find((field) => !String(formData.get(field.getAttribute("name")) || "").trim());
-
-    if (missingField) {
-      setFeedback(feedbackNode, "Completa todos los campos obligatorios antes de enviar.", "is-error");
-      if (missingField instanceof HTMLElement && missingField.type !== "hidden") {
-        missingField.focus();
-      }
-      return;
-    }
-
-    const emailValue = String(formData.get("email") || "").trim();
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailPattern.test(emailValue)) {
-      setFeedback(feedbackNode, "Ingresa un email valido para continuar.", "is-error");
-      const emailField = form.querySelector('[name="email"]');
-      if (emailField instanceof HTMLElement) {
-        emailField.focus();
-      }
-      return;
-    }
-
-    const context = form.dataset.formContext || "contacto";
-    formData.set("form_context", context);
-    const payload = buildApiPayload(formData);
-    setFormSubmitting(form, true);
-
-    try {
-      await submitApiForm(payload);
-      setFeedback(feedbackNode, "Formulario enviado correctamente.", "is-success");
-      form.reset();
-
-      if (context === "demo") {
-        window.setTimeout(() => {
-          closeDemoModal();
-        }, 450);
-      }
-    } catch (error) {
-      console.error("Error al enviar el formulario:", error);
-      setFeedback(
-        feedbackNode,
-        "No pudimos enviar el formulario en este momento. Intenta nuevamente en unos minutos.",
-        "is-error"
-      );
-    } finally {
-      setFormSubmitting(form, false);
-    }
-  });
-});

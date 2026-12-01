@@ -2342,11 +2342,13 @@ textarea:focus-visible,
   margin: 0.5rem 0 0;
 }
 
-.form-feedback.is-error {
+.form-feedback.is-error,
+.form-feedback[data-status="error"] {
   color: #8f1d1d;
 }
 
-.form-feedback.is-success {
+.form-feedback.is-success,
+.form-feedback[data-status="success"] {
   color: #114b26;
 }
 

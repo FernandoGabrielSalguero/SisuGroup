@@ -1,5 +1,4 @@
 const blogApiOrigin = "https://impulsagroup.com";
-const blogApiUrl = `${blogApiOrigin}/api/v1/public/blog`;
 const blogList = document.querySelector("[data-blog-list]");
 const blogStatus = document.querySelector("[data-blog-status]");
 const blogDialog = document.querySelector("[data-blog-dialog]");
@@ -16,20 +15,11 @@ let blogRequestId = 0;
 let blogTrigger = null;
 
 async function requestBlog(slug = "") {
-  const path = slug ? `/${encodeURIComponent(slug)}` : "";
-  const url = new URL(blogApiUrl + path);
-  url.searchParams.set("public_key", CONTACT_PUBLIC_KEY);
-
-  const response = await fetch(url, {
-    headers: { Accept: "application/json", "X-Impulsa-Public-Key": CONTACT_PUBLIC_KEY },
-    credentials: "omit",
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) {
-    throw new Error(`Impulsa respondió con HTTP ${response.status}`);
+  const Impulsa = await window.sisuImpulsaReady;
+  if (!Impulsa.blog) {
+    throw new Error("El blog de Impulsa no está disponible.");
   }
-
-  return (await response.json()).data;
+  return slug ? Impulsa.blog.get(slug) : Impulsa.blog.list();
 }
 
 function blogPlainText(value) {
